@@ -137,7 +137,6 @@ arbtitles transcribe audio.wav               # audio files work too
 - Optional config file, searched in order: `./.arbtitles.yml` (project-local), `~/.config/arbtitles/config.yml` (global)
   - `model`: Hugging Face model ID (default: `Flurin17/whisper-large-v3-turbo-swiss-german`)
   - `claude_model`: Claude model for LLM polish (default: `claude-haiku-4-5-20251001`)
-  - `output_dir`: default output directory
   - `polish`: true/false (default: true)
 - First run auto-downloads the Whisper model from Hugging Face (~1.6GB one-time)
 

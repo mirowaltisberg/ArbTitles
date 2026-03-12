@@ -654,7 +654,7 @@ def transcribe_audio(audio_path: str | Path, model_id: str) -> list[dict]:
 pytest tests/test_transcribe.py -v
 ```
 
-Expected: 4 passed.
+Expected: 8 passed.
 
 - [ ] **Step 5: Commit**
 
@@ -1020,7 +1020,7 @@ def transcribe(input_file: str, output_path: str | None, no_polish: bool):
 pytest tests/test_cli.py -v
 ```
 
-Expected: 4 passed.
+Expected: 5 passed.
 
 - [ ] **Step 5: Run full test suite**
 
@@ -1028,7 +1028,7 @@ Expected: 4 passed.
 pytest -v
 ```
 
-Expected: All tests pass (26 total across all test files).
+Expected: All tests pass (29 total across all test files).
 
 - [ ] **Step 6: Commit**
 
