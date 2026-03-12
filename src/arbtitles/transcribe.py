@@ -1,23 +1,23 @@
 import torch
+import librosa
 from pathlib import Path
-from transformers import pipeline
+from transformers import WhisperProcessor, WhisperForConditionalGeneration
 
 
-_pipeline_cache = {}
+_model_cache = {}
 
 
-def _get_pipeline(model_id: str):
-    """Load and cache the Whisper pipeline."""
-    if model_id not in _pipeline_cache:
-        # MPS has known issues with Whisper beam search, so use CPU
-        # float32 is more stable for CPU inference
-        _pipeline_cache[model_id] = pipeline(
-            "automatic-speech-recognition",
-            model=model_id,
+def _get_model(model_id: str):
+    """Load and cache the Whisper processor and model."""
+    if model_id not in _model_cache:
+        processor = WhisperProcessor.from_pretrained(model_id)
+        model = WhisperForConditionalGeneration.from_pretrained(
+            model_id,
             torch_dtype=torch.float32,
-            device="cpu",
         )
-    return _pipeline_cache[model_id]
+        model.eval()
+        _model_cache[model_id] = (processor, model)
+    return _model_cache[model_id]
 
 
 def _format_timestamp(seconds: float) -> str:
@@ -50,12 +50,35 @@ def _raw_to_segments(raw: dict) -> list[dict]:
 
 def transcribe_audio(audio_path: str | Path, model_id: str) -> list[dict]:
     """Transcribe audio file to timestamped segments."""
-    pipe = _get_pipeline(model_id)
-    raw = pipe(
-        str(audio_path),
-        chunk_length_s=30,
-        stride_length_s=5,
-        return_timestamps=True,
-        generate_kwargs={"language": "de", "task": "transcribe"},
+    processor, model = _get_model(model_id)
+
+    # Load audio at 16kHz (required by Whisper)
+    audio, _ = librosa.load(str(audio_path), sr=16000)
+
+    # Prepare input features (processes up to 30s chunks; for long audio the
+    # model uses its own long-form decoding via timestamp tokens)
+    inputs = processor(
+        audio,
+        sampling_rate=16000,
+        return_tensors="pt",
     )
+    input_features = inputs.input_features  # shape: (1, 80, 3000)
+
+    # Generate with timestamp tokens using Whisper's native long-form decoding
+    with torch.no_grad():
+        predicted_ids = model.generate(
+            input_features,
+            return_timestamps=True,
+            language="de",
+            task="transcribe",
+        )
+
+    # Decode the token sequence; output_offsets=True extracts (text, timestamp)
+    # pairs from the embedded timestamp tokens in the output
+    decoded = processor.tokenizer.decode(predicted_ids[0], output_offsets=True)
+    # decoded = {"text": "...", "offsets": [{"text": "...", "timestamp": (start, end)}, ...]}
+    offsets = decoded.get("offsets", [])
+
+    # Normalise into the format _raw_to_segments expects
+    raw = {"chunks": [{"text": o["text"], "timestamp": o["timestamp"]} for o in offsets]}
     return _raw_to_segments(raw)

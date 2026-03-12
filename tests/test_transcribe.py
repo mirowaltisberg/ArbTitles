@@ -61,17 +61,41 @@ def test_raw_to_segments_strips_whitespace():
     assert segments[0]["text"] == "Hello"
 
 
-def test_transcribe_audio_calls_pipeline(mocker):
-    mock_pipeline = mocker.MagicMock()
-    mock_pipeline.return_value = {
-        "chunks": [
-            {"timestamp": (0.0, 2.0), "text": " Test."},
-        ]
+def test_transcribe_audio_calls_model(mocker):
+    # Mock librosa.load to return a fake audio array
+    fake_audio = mocker.MagicMock()
+    mocker.patch("arbtitles.transcribe.librosa.load", return_value=(fake_audio, 16000))
+
+    # Mock tokenizer.decode to return offsets format
+    mock_tokenizer = mocker.MagicMock()
+    mock_tokenizer.decode.return_value = {
+        "text": " Test.",
+        "offsets": [
+            {"text": " Test.", "timestamp": (0.0, 2.0)},
+        ],
     }
-    mocker.patch("arbtitles.transcribe._get_pipeline", return_value=mock_pipeline)
+
+    # Mock processor (callable → returns input_features)
+    mock_processor = mocker.MagicMock()
+    mock_inputs = mocker.MagicMock()
+    mock_inputs.input_features = mocker.MagicMock()
+    mock_processor.return_value = mock_inputs
+    mock_processor.tokenizer = mock_tokenizer
+
+    # Mock model
+    mock_model = mocker.MagicMock()
+    fake_ids = mocker.MagicMock()
+    fake_ids.__getitem__ = mocker.MagicMock(return_value=mocker.MagicMock())
+    mock_model.generate.return_value = fake_ids
+
+    mocker.patch(
+        "arbtitles.transcribe._get_model",
+        return_value=(mock_processor, mock_model),
+    )
 
     segments = transcribe_audio("/fake/audio.wav", model_id="test-model")
 
-    mock_pipeline.assert_called_once()
+    mock_model.generate.assert_called_once()
+    mock_tokenizer.decode.assert_called_once()
     assert len(segments) == 1
     assert segments[0]["text"] == "Test."
