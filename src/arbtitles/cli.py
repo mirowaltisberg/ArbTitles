@@ -65,5 +65,7 @@ def transcribe(input_file: str, output_path: str | None, no_polish: bool):
         click.echo(f"Done. Subtitles saved to {output_path}")
     finally:
         # Clean up temp WAV file
-        if wav_path.exists():
-            wav_path.unlink()
+        try:
+            wav_path.unlink(missing_ok=True)
+        except Exception:
+            pass
