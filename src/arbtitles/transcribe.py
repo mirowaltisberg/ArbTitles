@@ -9,12 +9,13 @@ _pipeline_cache = {}
 def _get_pipeline(model_id: str):
     """Load and cache the Whisper pipeline."""
     if model_id not in _pipeline_cache:
-        device = "mps" if torch.backends.mps.is_available() else "cpu"
+        # MPS has known issues with Whisper beam search, so use CPU
+        # float32 is more stable for CPU inference
         _pipeline_cache[model_id] = pipeline(
             "automatic-speech-recognition",
             model=model_id,
-            torch_dtype=torch.float16,
-            device=device,
+            torch_dtype=torch.float32,
+            device="cpu",
         )
     return _pipeline_cache[model_id]
 
