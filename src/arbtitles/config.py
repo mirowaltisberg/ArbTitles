@@ -4,7 +4,7 @@ import yaml
 
 DEFAULTS = {
     "model": "Flurin17/whisper-large-v3-turbo-swiss-german",
-    "claude_model": "claude-haiku-4-5-20251001",
+    "claude_model": "claude-sonnet-4-20250514",
     "polish": True,
 }
 
